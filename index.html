@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>茂名智慧公交管理端演示系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            font-weight: 600;
+        }
+
+        .header .subtitle {
+            font-size: 13px;
+            opacity: 0.85;
+            margin-top: 3px;
+        }
+
+        .header .status {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            background: #00ff88;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .main-container {
+            display: flex;
+            height: calc(100vh - 70px);
+        }
+
+        .sidebar {
+            width: 300px;
+            background: #16213e;
+            padding: 18px;
+            overflow-y: auto;
+            border-right: 1px solid #0f3460;
+        }
+
+        .sidebar h2 {
+            font-size: 16px;
+            margin-bottom: 16px;
+            color: #667eea;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 8px;
+        }
+
+        .bus-card {
+            background: #1f2a48;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-left: 3px solid #667eea;
+            cursor: pointer;
+            transition: all 0.25s;
+        }
+
+        .bus-card:hover {
+            transform: translateX(3px);
+            box-shadow: 0 3px 12px rgba(102, 126, 234, 0.25);
+        }
+
+        .bus-card .bus-name {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .bus-card .route-badge {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        .bus-card .bus-info {
+            font-size: 11px;
+            color: #8892b0;
+        }
+
+        .bus-card .bus-location {
+            font-size: 12px;
+            color: #00ff88;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(180deg, #0f3460 0%, #16213e 100%);
+            overflow: hidden;
+        }
+
+        .map {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .map-grid {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(102, 126, 234, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(102, 126, 234, 0.06) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .map-watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: bold;
+            color: rgba(102, 126, 234, 0.04);
+            pointer-events: none;
+            z-index: 0;
+            white-space: nowrap;
+        }
+
+        .bus-marker {
+            position: absolute;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 13px;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 3px 15px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s;
+            z-index: 15;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+        }
+
+        .bus-marker:hover {
+            transform: scale(1.15);
+            z-index: 25;
+        }
+
+        .bus-marker.bus-1 {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        .bus-marker.bus-2 {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+
+        .bus-marker.bus-3 {
+            background: linear-gradient(135deg, #4facfe, #00f2fe);
+        }
+
+        .station {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            border: 3px solid #0f3460;
+            cursor: pointer;
+            transition: all 0.25s;
+            z-index: 8;
+        }
+
+        .station:hover {
+            transform: scale(1.35);
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+
+        .station.major {
+            width: 28px;
+            height: 28px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            z-index: 10;
+        }
+
+        .station-label {
+            position: absolute;
+            bottom: -28px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 52, 96, 0.92);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            white-space: nowrap;
+            font-weight: 500;
+        }
+
+        .station.major .station-label {
+            font-size: 11px;
+            font-weight: 600;
+            background: rgba(102, 126, 234, 0.95);
+            color: #fff;
+        }
+
+        .action-buttons {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .btn {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.25s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #00ff88, #00b894);
+            color: #1a1a2e;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.35);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1f2a48;
+            border-radius: 10px;
+            padding: 25px;
+            width: 90%;
+            max-width: 480px;
+            max-height: 82vh;
+            overflow-y: auto;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            box-shadow: 0 15px 50px rgba(0, 0, 0, 0.4);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+            padding-bottom: 15px;
+        }
+
+        .modal-header h3 {
+            color: #667eea;
+            font-size: 18px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #8892b0;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.25s;
+        }
+
+        .close-btn:hover {
+            color: #f5576c;
+            background: rgba(245, 87, 108, 0.1);
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #8892b0;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 11px;
+            background: #16213e;
+            border: 1px solid #2d3a5f;
+            border-radius: 5px;
+            color: #eee;
+            font-size: 13px;
+            transition: all 0.25s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 12px rgba(102, 126, 234, 0.2);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 90px;
+            font-family: inherit;
+        }
+
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: #16213e;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.25s;
+            border: 1px solid transparent;
+            font-size: 12px;
+        }
+
+        .checkbox-item:hover {
+            background: #2d3a5f;
+            border-color: rgba(102, 126, 234, 0.3);
+        }
+
+        .checkbox-item input {
+            width: auto;
+        }
+
+        .stats-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(31, 42, 72, 0.95);
+            padding: 18px;
+            border-radius: 8px;
+            z-index: 100;
+            min-width: 230px;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .stats-panel h4 {
+            color: #667eea;
+            margin-bottom: 14px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(102, 126, 234, 0.12);
+        }
+
+        .stat-item:last-child {
+            border-bottom: none;
+        }
+
+        .stat-label {
+            color: #8892b0;
+            font-size: 12px;
+        }
+
+        .stat-value {
+            color: #00ff88;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .message-history {
+            max-height: 180px;
+            overflow-y: auto;
+            margin-top: 12px;
+        }
+
+        .message-item {
+            background: #16213e;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            border-left: 2px solid #667eea;
+        }
+
+        .message-item .time {
+            color: #8892b0;
+            font-size: 10px;
+            margin-bottom: 5px;
+        }
+
+        .message-item .content {
+            color: #eee;
+            line-height: 1.4;
+        }
+
+        .message-item .recipients {
+            color: #667eea;
+            font-size: 10px;
+            margin-top: 6px;
+        }
+
+        .route-line {
+            position: absolute;
+            height: 3px;
+            background: linear-gradient(90deg, rgba(102, 126, 234, 0.65), rgba(118, 75, 162, 0.65));
+            transform-origin: left center;
+            z-index: 2;
+            border-radius: 1.5px;
+        }
+
+        .legend {
+            position: absolute;
+            top: 70px;
+            right: 15px;
+            background: rgba(31, 42, 72, 0.92);
+            padding: 12px 15px;
+            border-radius: 6px;
+            z-index: 90;
+            border: 1px solid rgba(102, 126, 234, 0.15);
+            font-size: 11px;
+        }
+
+        .legend h5 {
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+            color: #a0a0b0;
+        }
+
+        .legend-color {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .weather-info {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(31, 42, 72, 0.92);
+            padding: 10px 14px;
+            border-radius: 6px;
+            z-index: 90;
+            border: 1px solid rgba(102, 126, 234, 0.15);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .weather-icon {
+            font-size: 20px;
+        }
+
+        .weather-text {
+            font-size: 11px;
+            color: #a0a0b0;
+        }
+
+        .weather-temp {
+            font-size: 16px;
+            font-weight: bold;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div>
+            <h1>🚌 智慧公交管理端</h1>
+            <div class="subtitle">茂名市实时监控调度系统</div>
+        </div>
+        <div class="status">
+            <span>系统状态</span>
+            <div class="status-dot"></div>
+            <span>运行中</span>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="sidebar">
+            <h2>📍 实时监控</h2>
+            <div id="busList">
+                <!-- 动态生成公交卡片 -->
+            </div>
+
+            <h2 style="margin-top: 28px;">📊 今日运营</h2>
+            <div class="bus-card">
+                <div class="bus-info">发车班次</div>
+                <div style="font-size: 20px; color: #00ff88; font-weight: bold; margin-top: 4px;">142 次</div>
+            </div>
+            <div class="bus-card">
+                <div class="bus-info">服务乘客</div>
+                <div style="font-size: 20px; color: #667eea; font-weight: bold; margin-top: 4px;">2,856 人</div>
+            </div>
+            <div class="bus-card">
+                <div class="bus-info">准点率</div>
+                <div style="font-size: 20px; color: #00ff88; font-weight: bold; margin-top: 4px;">97.2%</div>
+            </div>
+        </div>
+
+        <div class="map-container">
+            <div class="weather-info">
+                <span class="weather-icon">🌤️</span>
+                <div>
+                    <div class="weather-temp">26°C</div>
+                    <div class="weather-text">多云 | 茂名市</div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="showMessageModal()">
+                    📢 推送消息
+                </button>
+                <button class="btn btn-success" onclick="refreshData()">
+                    🔄 刷新
+                </button>
+            </div>
+
+            <div class="map">
+                <div class="map-grid"></div>
+                <div class="map-watermark">茂名市</div>
+                <!-- 动态生成地图内容 -->
+            </div>
+
+            <div class="legend">
+                <h5>图例说明</h5>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: linear-gradient(135deg, #667eea, #764ba2);"></div>
+                    <span>1号线</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: linear-gradient(135deg, #f093fb, #f5576c);"></div>
+                    <span>2号线</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: linear-gradient(135deg, #4facfe, #00f2fe);"></div>
+                    <span>3号线</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background: linear-gradient(135deg, #667eea, #764ba2);"></div>
+                    <span>重要站点</span>
+                </div>
+            </div>
+
+            <div class="stats-panel">
+                <h4>📈 实时统计</h4>
+                <div class="stat-item">
+                    <span class="stat-label">运营线路</span>
+                    <span class="stat-value" id="routeCount">3 条</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">在线车辆</span>
+                    <span class="stat-value" id="onlineBus">3 辆</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">覆盖站点</span>
+                    <span class="stat-value" id="stationCount">6 个</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">总乘客数</span>
+                    <span class="stat-value" id="totalPassengers">98 人</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 消息推送弹窗 -->
+    <div class="modal" id="messageModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📢 推送消息</h3>
+                <button class="close-btn" onclick="closeMessageModal()">×</button>
+            </div>
+            <div class="form-group">
+                <label>消息类型</label>
+                <select id="messageType">
+                    <option value="info">📢 普通通知</option>
+                    <option value="warning">⚠️ 运营提醒</option>
+                    <option value="emergency">🚨 紧急通知</option>
+                    <option value="weather">🌤️ 天气预警</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>接收对象</label>
+                <div class="checkbox-group" id="recipientList">
+                    <label class="checkbox-item">
+                        <input type="checkbox" value="all" checked onchange="toggleAllRecipients(this)">
+                        全部线路
+                    </label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>消息内容</label>
+                <textarea id="messageContent" placeholder="请输入要推送的消息内容..."></textarea>
+            </div>
+            <div class="form-group">
+                <button class="btn btn-primary" onclick="sendMessage()" style="width: 100%;">
+                    📤 立即发送
+                </button>
+            </div>
+
+            <div class="form-group">
+                <label>📋 发送记录</label>
+                <div class="message-history" id="messageHistory">
+                    <!-- 动态生成消息历史 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 位置编辑弹窗 -->
+    <div class="modal" id="locationModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📍 编辑车辆位置</h3>
+                <button class="close-btn" onclick="closeLocationModal()">×</button>
+            </div>
+            <div class="form-group">
+                <label>选择线路</label>
+                <select id="editBusRoute" onchange="updateStationOptions()">
+                    <!-- 动态生成线路选项 -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label>当前位置</label>
+                <select id="editBusLocation">
+                    <!-- 动态生成站点选项 -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label>运行状态</label>
+                <select id="editBusStatus">
+                    <option value="running">🟢 运营中</option>
+                    <option value="终止ped">🟡 停靠站</option>
+                    <option value="maintenance">🔴 维护中</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>当前乘客数</label>
+                <input type="number" id="editBusPassengers" min="0" max="80" value="30">
+            </div>
+            <div class="form-group">
+                <button class="btn btn-primary" onclick="saveBusLocation()" style="width: 100%;">
+                    💾 保存更新
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 茂名市站点布局，参考用户提供地图的实际位置关系
+        // 中心区域：参考地图中的人民南路、官渡一路等主要道路
+        const maomingStations = [
+            { name: '人民广场', x: 380, y: 280, major: true, description: '市中心核心区域' },
+            { name: '文创街', x: 500, y: 180, major: true, description: '文化商业街区' },
+            { name: '茂名市博物馆', x: 250, y: 320, major: true, description: '文化地标' },
+            { name: '广东石油化工学院光华校区', x: 180, y: 150, major: true, description: '高校老校区' },
+            { name: '广东石油化工学院官渡校区', x: 420, y: 400, major: true, description: '高校主校区' },
+            { name: '榕园夜市', x: 520, y: 420, major: true, description: '官渡校区东1公里' }
+        ];
+
+        // 西城校区在图示地图区域以西10公里处，设置在地图左侧外部区域
+        // 使用箭头指示西城校区在地图外
+        const externalStations = [
+            {
+                name: '广东石油化工学院西城校区',
+                direction: 'west',
+                description: '图示区域以西10公里'
+            }
+        ];
+
+        // 初始化公交数据
+        let busData = JSON.parse(localStorage.getItem('maomingBusDataV2')) || [
+            {
+                id: 1,
+                route: '1号线',
+                routeName: '市中心环线',
+                startStation: '人民广场',
+                endStation: '茂名市博物馆',
+                currentLocation: '人民广场',
+                status: 'running',
+                passengers: 38,
+                nextStation: '文创街',
+                color: '#667eea',
+                stations: ['人民广场', '文创街', '茂名市博物馆']
+            },
+            {
+                id: 2,
+                route: '2号线',
+                routeName: '高校连接线',
+                startStation: '广东石油化工学院光华校区',
+                endStation: '广东石油化工学院官渡校区',
+                currentLocation: '文创街',
+                status: 'running',
+                passengers: 32,
+                nextStation: '广东石油化工学院官渡校区',
+                color: '#f5576c',
+                stations: ['广东石油化工学院光华校区', '文创街', '广东石油化工学院官渡校区']
+            },
+            {
+                id: 3,
+                route: '3号线',
+                routeName: '夜市专线',
+                startStation: '广东石油化工学院官渡校区',
+                endStation: '榕园夜市',
+                currentLocation: '广东石油化工学院官渡校区',
+                status: '终止ped',
+                passengers: 28,
+                nextStation: '榕园夜市',
+                color: '#4facfe',
+                stations: ['广东石油化工学院官渡校区', '榕园夜市', '文创街']
+            }
+        ];
+
+        let messageHistory = JSON.parse(localStorage.getItem('maomingMessageHistoryV2')) || [];
+        let currentEditingBus = null;
+
+        // 初始化页面
+        function init() {
+            renderBusList();
+            renderMap();
+            renderMessageHistory();
+            updateRecipientList();
+        }
+
+        // 渲染公交列表
+        function renderBusList() {
+            const busListContainer = document.getElementById('busList');
+            busListContainer.innerHTML = '';
+
+            busData.forEach((bus, index) => {
+                const card = document.createElement('div');
+                card.className = 'bus-card';
+                card.onclick = () => editBusLocation(bus.id);
+
+                const statusText = {
+                    'running': '🟢 运营中',
+                    '终止ped': '🟡 停靠站',
+                    'maintenance': '🔴 维护中'
+                };
+
+                const statusColor = {
+                    'running': '#00ff88',
+                    '终止ped': '#fdcb6e',
+                    'maintenance': '#f5576c'
+                };
+
+                card.innerHTML = `
+                    <div class="bus-name">
+                        ${bus.route}
+                        <span class="route-badge">${bus.routeName}</span>
+                    </div>
+                    <div class="bus-info">${bus.startStation} ↔ ${bus.endStation}</div>
+                    <div class="bus-location">
+                        📍 当前: ${bus.currentLocation}
+                    </div>
+                    <div class="bus-info" style="margin-top: 6px; display: flex; justify-content: space-between;">
+                        <span>乘客: ${bus.passengers}人</span>
+                        <span style="color: ${statusColor[bus.status]}">${statusText[bus.status]}</span>
+                    </div>
+                `;
+
+                busListContainer.appendChild(card);
+            });
+
+            // 更新总乘客数
+            const totalPassengers = busData.reduce((sum, bus) => sum + bus.passengers, 0);
+            document.getElementById('totalPassengers').textContent = `${totalPassengers} 人`;
+        }
+
+        // 渲染地图
+        function renderMap() {
+            const map = document.querySelector('.map');
+
+            // 清除旧的地图元素（保留网格和水印）
+            const oldElements = map.querySelectorAll('.bus-marker, .station, .route-line, .station-label, .external-station, .external-arrow');
+            oldElements.forEach(el => el.remove());
+
+            // 绘制西方向指示（西城校区）
+            const westIndicator = document.createElement('div');
+            westIndicator.className = 'external-station';
+            westIndicator.style.cssText = `
+                position: absolute;
+                left: 15px;
+                top: 50%;
+                transform: translateY(-50%);
+                background: linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(118, 75, 162, 0.2));
+                border: 2px dashed rgba(102, 126, 234, 0.5);
+                border-radius: 8px;
+                padding: 12px 16px;
+                z-index: 5;
+                text-align: center;
+                min-width: 140px;
+            `;
+            westIndicator.innerHTML = `
+                <div style="font-size: 18px; margin-bottom: 4px;">⬅️</div>
+                <div style="font-size: 11px; color: #8892b0; margin-bottom: 4px;">向西 10 公里</div>
+                <div style="font-size: 12px; color: #667eea; font-weight: 600;">广东石油化工学院</div>
+                <div style="font-size: 12px; color: #667eea; font-weight: 600;">西城校区</div>
+            `;
+            map.appendChild(westIndicator);
+
+            // 绘制路线
+            busData.forEach(bus => {
+                drawRoute(bus);
+            });
+
+            // 绘制站点
+            maomingStations.forEach(station => {
+                const stationEl = document.createElement('div');
+                stationEl.className = `station ${station.major ? 'major' : ''}`;
+                stationEl.style.left = `${station.x}px`;
+                stationEl.style.top = `${station.y}px`;
+                stationEl.title = `${station.name} - ${station.description || ''}`;
+
+                const label = document.createElement('div');
+                label.className = 'station-label';
+                label.textContent = station.name;
+                stationEl.appendChild(label);
+
+                map.appendChild(stationEl);
+            });
+
+            // 绘制公交车辆
+            busData.forEach(bus => {
+                const station = maomingStations.find(s => s.name === bus.currentLocation);
+                if (station) {
+                    const marker = document.createElement('div');
+                    marker.className = `bus-marker bus-${bus.id}`;
+                    marker.style.left = `${station.x - 19}px`;
+                    marker.style.top = `${station.y - 19}px`;
+                    marker.textContent = bus.route.replace('号线', '');
+                    marker.title = `${bus.route} - ${bus.currentLocation}`;
+                    marker.onclick = (e) => {
+                        e.终止Propagation();
+                        editBusLocation(bus.id);
+                    };
+
+                    map.appendChild(marker);
+                }
+            });
+
+            // 更新统计数据
+            document.getElementById('routeCount').textContent = `${busData.length} 条`;
+            document.getElementById('onlineBus').textContent = `${busData.filter(b => b.status !== 'maintenance').length} 辆`;
+            document.getElementById('stationCount').textContent = `${maomingStations.length} 个`;
+        }
+
+        // 绘制路线
+        function drawRoute(bus) {
+            if (!bus.stations || bus.stations.length < 2) return;
+
+            const map = document.querySelector('.map');
+
+            for (let i = 0; i < bus.stations.length - 1; i++) {
+                const startStation = maomingStations.find(s => s.name === bus.stations[i]);
+                const endStation = maomingStations.find(s => s.name === bus.stations[i + 1]);
+
+                if (startStation && endStation) {
+                    const line = document.createElement('div');
+                    line.className = 'route-line';
+                    line.style.background = `linear-gradient(90deg, ${bus.color}, ${bus.color}77)`;
+
+                    const deltaX = endStation.x - startStation.x;
+                    const deltaY = endStation.y - startStation.y;
+                    const length = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+                    const angle = Math.atan2(deltaY, deltaX) * (180 / Math.PI);
+
+                    line.style.width = `${length}px`;
+                    line.style.left = `${startStation.x + 11}px`;
+                    line.style.top = `${startStation.y + 11}px`;
+                    line.style.transform = `rotate(${angle}deg)`;
+
+                    map.appendChild(line);
+                }
+            }
+        }
+
+        // 显示消息弹窗
+        function showMessageModal() {
+            document.getElementById('messageModal').classList.add('show');
+            renderMessageHistory();
+        }
+
+        // 关闭消息弹窗
+        function closeMessageModal() {
+            document.getElementById('messageModal').classList.remove('show');
+        }
+
+        // 更新接收对象列表
+        function updateRecipientList() {
+            const container = document.getElementById('recipientList');
+            const allCheckbox = container.querySelector('input[value="all"]');
+
+            container.innerHTML = '';
+            container.appendChild(allCheckbox.parentElement);
+
+            busData.forEach(bus => {
+                const label = document.createElement('label');
+                label.className = 'checkbox-item';
+                label.innerHTML = `
+                    <input type="checkbox" value="${bus.id}" onchange="updateAllCheckbox()">
+                    ${bus.route} (${bus.routeName})
+                `;
+                container.appendChild(label);
+            });
+        }
+
+        // 切换全部选择
+        function toggleAllRecipients(checkbox) {
+            const checkboxes = document.querySelectorAll('#recipientList input:not([value="all"])');
+            checkboxes.forEach(cb => cb.checked = checkbox.checked);
+        }
+
+        // 更新全部复选框状态
+        function updateAllCheckbox() {
+            const allCheckbox = document.querySelector('#recipientList input[value="all"]');
+            const checkboxes = document.querySelectorAll('#recipientList input:not([value="all"])');
+            allCheckbox.checked = Array.from(checkboxes).every(cb => cb.checked);
+        }
+
+        // 发送消息
+        function sendMessage() {
+            const messageType = document.getElementById('messageType').value;
+            const messageContent = document.getElementById('messageContent').value;
+            const selectedRecipients = Array.from(document.querySelectorAll('#recipientList input:checked'))
+                .map(cb => cb.value);
+
+            if (!messageContent.trim()) {
+                alert('请输入消息内容');
+                return;
+            }
+
+            if (selectedRecipients.length === 0) {
+                alert('请选择接收对象');
+                return;
+            }
+
+            const typeLabels = {
+                'info': '📢 普通通知',
+                'warning': '⚠️ 运营提醒',
+                'emergency': '🚨 紧急通知',
+                'weather': '🌤️ 天气预警'
+            };
+
+            const message = {
+                id: Date.now(),
+                type: messageType,
+                typeLabel: typeLabels[messageType],
+                content: messageContent,
+                recipients: selectedRecipients,
+                time: new Date().toLocaleString('zh-CN', {
+                    year: 'numeric',
+                    month: '2-digit',
+                    day: '2-digit',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                })
+            };
+
+            messageHistory.unshift(message);
+            if (messageHistory.length > 15) {
+                messageHistory.pop();
+            }
+
+            localStorage.setItem('maomingMessageHistoryV2', JSON.stringify(messageHistory));
+            renderMessageHistory();
+            document.getElementById('messageContent').value = '';
+
+            alert('✅ 消息推送成功！');
+        }
+
+        // 渲染消息历史
+        function renderMessageHistory() {
+            const container = document.getElementById('messageHistory');
+            container.innerHTML = '';
+
+            if (messageHistory.length === 0) {
+                container.innerHTML = '<div class="message-item"><div class="content">暂无发送记录</div></div>';
+                return;
+            }
+
+            messageHistory.forEach(msg => {
+                const item = document.createElement('div');
+                item.className = 'message-item';
+
+                const recipientText = msg.recipients.includes('all')
+                    ? '全部线路'
+                    : msg.recipients.map(id => {
+                        const bus = busData.find(b => b.id == id);
+                        return bus ? `${bus.route}` : '';
+                    }).filter(Boolean).join(', ');
+
+                item.innerHTML = `
+                    <div class="time">${msg.time}</div>
+                    <div class="content">${msg.typeLabel} ${msg.content}</div>
+                    <div class="recipients">📨 接收对象: ${recipientText}</div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        // 编辑公交位置
+        function editBusLocation(busId) {
+            currentEditingBus = busId;
+            const bus = busData.find(b => b.id === busId);
+
+            document.getElementById('editBusRoute').innerHTML = busData.map(b =>
+                `<option value="${b.id}" ${b.id === busId ? 'selected' : ''}>${b.route} - ${b.routeName}</option>`
+            ).join('');
+
+            updateStationOptions();
+            document.getElementById('editBusStatus').value = bus.status;
+            document.getElementById('editBusPassengers').value = bus.passengers;
+
+            document.getElementById('locationModal').classList.add('show');
+        }
+
+        // 更新站点选项
+        function updateStationOptions() {
+            const busId = parseInt(document.getElementById('editBusRoute').value);
+            const bus = busData.find(b => b.id === busId);
+
+            // 使用该线路的站点列表
+            const stations = bus.stations || maomingStations.map(s => s.name);
+            document.getElementById('editBusLocation').innerHTML = stations.map(name =>
+                `<option value="${name}" ${name === bus.currentLocation ? 'selected' : ''}>${name}</option>`
+            ).join('');
+        }
+
+        // 关闭位置编辑弹窗
+        function closeLocationModal() {
+            document.getElementById('locationModal').classList.remove('show');
+            currentEditingBus = null;
+        }
+
+        // 保存公交位置
+        function saveBusLocation() {
+            const busId = parseInt(document.getElementById('editBusRoute').value);
+            const location = document.getElementById('editBusLocation').value;
+            const status = document.getElementById('editBusStatus').value;
+            const passengers = parseInt(document.getElementById('editBusPassengers').value) || 0;
+
+            const busIndex = busData.findIndex(b => b.id === busId);
+            if (busIndex !== -1) {
+                busData[busIndex].currentLocation = location;
+                busData[busIndex].status = status;
+                busData[busIndex].passengers = Math.min(80, Math.max(0, passengers));
+
+                // 更新下一站
+                const stations = busData[busIndex].stations || maomingStations.map(s => s.name);
+                const currentIndex = stations.indexOf(location);
+
+                if (currentIndex !== -1 && currentIndex < stations.length - 1) {
+                    busData[busIndex].nextStation = stations[currentIndex + 1];
+                } else if (currentIndex !== -1) {
+                    busData[busIndex].nextStation = stations[0];
+                }
+
+                localStorage.setItem('maomingBusDataV2', JSON.stringify(busData));
+                renderBusList();
+                renderMap();
+            }
+
+            closeLocationModal();
+            alert('✅ 位置更新成功！');
+        }
+
+        // 刷新数据
+        function refreshData() {
+            // 模拟实时数据变化
+            busData.forEach(bus => {
+                if (bus.status === 'running') {
+                    bus.passengers = Math.max(0, Math.min(80, bus.passengers + Math.floor(Math.random() * 8) - 4));
+                }
+            });
+
+            localStorage.setItem('maomingBusDataV2', JSON.stringify(busData));
+            renderBusList();
+
+            alert('✅ 数据已刷新！');
+        }
+
+        // 页面加载完成后初始化
+        window.onload = init;
+
+        // 点击弹窗外部关闭
+        window.onclick = function(event) {
+            const messageModal = document.getElementById('messageModal');
+            const locationModal = document.getElementById('locationModal');
+
+            if (event.target === messageModal) {
+                closeMessageModal();
+            }
+            if (event.target === locationModal) {
+                closeLocationModal();
+            }
+        }
+    </script>
+</body>
+</html>
